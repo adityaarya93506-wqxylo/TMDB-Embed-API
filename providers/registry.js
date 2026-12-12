@@ -88,7 +88,7 @@ function getProviderFiles() {
     .map(file => ({
       name: path.parse(file).name.toLowerCase(),
       file: file,
-      functionName: providerFunctionMap[file]
+      functionName: providerFunctionMap[file] || (/^vega.+\.js$/.test(file) ? 'getStreams' : undefined)
     }));
 }
 

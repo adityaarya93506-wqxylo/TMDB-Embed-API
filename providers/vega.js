@@ -7,7 +7,7 @@
  * isliye vega-providers repo update karte hi yahan bhi update ho jata hai.
  *
  * ENV (optional):
- *   VEGA_PROVIDERS       comma list, default: hdhub4u,vega
+ *   VEGA_PROVIDERS       comma list, default: (khali) — har Vega provider ab apni alag file me hai (vega1flex.js, vegamod.js ...)
  *   VEGA_DIST_BASE       default: https://raw.githubusercontent.com/adityaarya93506-wqxylo/vega-providers/main/dist
  *   VEGA_TIMEOUT_MS      per provider timeout, default 30000
  *   VEGA_MAX_LINKS       max download/quality links resolved per provider, default 3
@@ -19,7 +19,7 @@ const { findBestMatchWithRetry, buildRetryTitleVariants } = require('../utils/ti
 
 const DIST_BASE = (process.env.VEGA_DIST_BASE ||
   'https://raw.githubusercontent.com/adityaarya93506-wqxylo/vega-providers/main/dist').replace(/\/$/, '');
-const PROVIDERS = (process.env.VEGA_PROVIDERS || 'hdhub4u,vega')
+const PROVIDERS = (process.env.VEGA_PROVIDERS || '')
   .split(',').map(s => s.trim()).filter(Boolean);
 const TIMEOUT_MS = Number(process.env.VEGA_TIMEOUT_MS) || 30000;
 const MAX_LINKS = Number(process.env.VEGA_MAX_LINKS) || 3;
@@ -193,6 +193,7 @@ async function runProvider(name, details, mediaType, season, episode) {
           quality: s.quality || t.quality || undefined,
           headers: s.headers && typeof s.headers === 'object' ? s.headers : {},
           subtitles: s.subtitles,
+          container: kind === 'mkv' || /\.mkv(\?|#|&|$)/i.test(s.link) ? 'mkv' : undefined,
           provider: 'vega'
         });
       }
@@ -203,7 +204,26 @@ async function runProvider(name, details, mediaType, season, episode) {
   return out;
 }
 
+async function getVegaProviderStreams(providerName, tmdbId, mediaType = 'movie', season = null, episode = null) {
+  const type = mediaType === 'movie' ? 'movie' : 'tv';
+  let details;
+  try {
+    details = await getDetails(type, tmdbId);
+  } catch (e) {
+    console.warn(`[vega:${providerName}] TMDB details failed: ${e.message}`);
+    return [];
+  }
+  if (!details) return [];
+  try {
+    return await withTimeout(runProvider(providerName, details, type, season || 1, episode || 1), TIMEOUT_MS, `vega:${providerName}`);
+  } catch (e) {
+    console.warn(`[vega:${providerName}] failed: ${e.message}`);
+    return [];
+  }
+}
+
 async function getVegaStreams(tmdbId, mediaType = 'movie', season = null, episode = null) {
+  if (!PROVIDERS.length) return []; // aggregate mode off (individual vega*.js files use getVegaProviderStreams)
   const type = mediaType === 'movie' ? 'movie' : 'tv';
   let details;
   try {
@@ -225,4 +245,4 @@ async function getVegaStreams(tmdbId, mediaType = 'movie', season = null, episod
   return all;
 }
 
-module.exports = { getVegaStreams };
+module.exports = { getVegaStreams, getVegaProviderStreams };
