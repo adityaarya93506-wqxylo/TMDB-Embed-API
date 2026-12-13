@@ -20,6 +20,8 @@ const providerFunctionMap = {
   'netmirror.js': 'getNetmirrorStreams',
   'onetouchtv.js': 'getOnetouchtvStreams',
   'zxcstreams.js': 'getZxcstreamsStreams',
+  'vidrift.js': 'getVidriftStreams',
+  'vidly.js': 'getVidlyStreams',
   'vega.js': 'getVegaStreams',
 };
 
