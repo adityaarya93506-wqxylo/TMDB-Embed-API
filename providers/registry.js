@@ -21,6 +21,7 @@ const providerFunctionMap = {
   'onetouchtv.js': 'getOnetouchtvStreams',
   'zxcstreams.js': 'getZxcstreamsStreams',
   'vidrift.js': 'getVidriftStreams',
+  'moonflix.js': 'getMoonflixStreams',
   'vidly.js': 'getVidlyStreams',
   'vega.js': 'getVegaStreams',
 };

@@ -1,0 +1,68 @@
+// Moonflix player ka stream API -> direct HLS/MP4 (multi-audio, multi-quality).
+// moonflix.website ka player sirf TMDB id se ek JSON API (/api/stream) bulata hai; wahi yahan direct use hota hai.
+const axios = require('axios');
+
+const MAIN_API = 'https://moon2377-001-site1.itempurl.com/api/stream';
+const BACKUP_API = 'https://vidzy-0aej.onrender.com/api/stream';
+const MAIN_REFERER = 'https://embed.filmu.in/';
+const BACKUP_REFERER = 'https://player.vidzee.wtf/';
+const UA = 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
+
+function kindOf(url) {
+  if (/\.m3u8(\?|$)/i.test(url)) return 'hls';
+  if (/\.(mp4|mkv)(\?|$)/i.test(url)) return 'mp4';
+  return undefined;
+}
+
+function mk(url, referer, label, quality) {
+  return {
+    name: 'Moonflix',
+    title: `Moonflix - ${label}`,
+    url,
+    type: kindOf(url),
+    quality: quality || 'Auto',
+    headers: { 'User-Agent': UA, 'Referer': referer, 'Origin': referer.replace(/\/$/, '') },
+    provider: 'Moonflix'
+  };
+}
+
+async function getMoonflixStreams(tmdbId, mediaType = 'movie', season = null, episode = null) {
+  const isMovie = mediaType === 'movie';
+  const params = new URLSearchParams({ tmdb: String(tmdbId) });
+  if (isMovie) params.set('type', 'movie');
+  else { params.set('s', String(season || 1)); params.set('e', String(episode || 1)); }
+
+  const out = [];
+  try {
+    const r = await axios.get(`${MAIN_API}?${params}`, {
+      headers: { 'User-Agent': UA, 'Accept': 'application/json' }, timeout: 20000
+    });
+    const d = r.data || {};
+    if (d.available !== false) {
+      const seen = new Set();
+      (d.sources || []).forEach((s, i) => {
+        if (!s || !/^https?:\/\//.test(s.url || '') || seen.has(s.url)) return;
+        seen.add(s.url);
+        out.push(mk(s.url, MAIN_REFERER, `${d.server || 'main'}${(d.sources || []).length > 1 ? ' ' + (i + 1) : ''}`, s.quality));
+      });
+    }
+  } catch (e) {
+    console.log(`[Moonflix] main API failed: ${e.message}`);
+  }
+
+  if (!out.length) {
+    try {
+      const bp = new URLSearchParams({ type: isMovie ? 'movie' : 'tv', tmdb: String(tmdbId) });
+      if (!isMovie) { bp.set('s', String(season || 1)); bp.set('e', String(episode || 1)); }
+      const r = await axios.get(`${BACKUP_API}?${bp}`, { headers: { 'User-Agent': UA, 'Accept': 'application/json' }, timeout: 20000 });
+      const d = r.data || {};
+      const u = d.m3u8 || (d.sources || []).find(s => s && s.url)?.url;
+      if (d.available !== false && /^https?:\/\//.test(u || '')) out.push(mk(u, BACKUP_REFERER, 'backup', undefined));
+    } catch (e) {
+      console.log(`[Moonflix] backup API failed: ${e.message}`);
+    }
+  }
+  return out;
+}
+
+module.exports = { getMoonflixStreams };
