@@ -1,5 +1,6 @@
 // Vidrift embed player -> direct HLS (embed page ke andar se stream URL nikalta hai, iframe ki zaroorat nahi)
 const axios = require('axios');
+const { enrichHls } = require('../utils/hlsInfo');
 
 const BASE = 'https://embed.vidrift.net';
 const UA = 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
@@ -48,7 +49,7 @@ async function getVidriftStreams(tmdbId, mediaType = 'movie', season = null, epi
 
     const headers = { 'User-Agent': UA, 'Referer': `${BASE}/`, 'Origin': BASE };
     const seen = new Set();
-    return [main, backup].filter(u => u && !seen.has(u) && seen.add(u)).map((url, i) => ({
+    const list = [main, backup].filter(u => u && !seen.has(u) && seen.add(u)).map((url, i) => ({
       name: 'Vidrift',
       title: i === 0 ? 'Vidrift - Auto' : 'Vidrift - Backup CDN',
       url,
@@ -58,6 +59,7 @@ async function getVidriftStreams(tmdbId, mediaType = 'movie', season = null, epi
       subtitles: subs,
       provider: 'Vidrift'
     }));
+    return await enrichHls(list);
   } catch (e) {
     console.log(`[Vidrift] failed: ${e.message}`);
     return [];

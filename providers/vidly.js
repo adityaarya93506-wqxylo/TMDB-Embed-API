@@ -1,5 +1,6 @@
 // Vidly embed player -> direct HLS (Next.js page ke andar se m3u8 nikalta hai)
 const axios = require('axios');
+const { enrichHls } = require('../utils/hlsInfo');
 
 const BASE = 'https://vidly.pro';
 const UA = 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
@@ -17,7 +18,7 @@ async function getVidlyStreams(tmdbId, mediaType = 'movie', season = null, episo
     const urls = [...new Set(html.match(/https?:\/\/[^"'\s<>\\]+?\.m3u8[^"'\s<>\\]*/g) || [])];
     if (!urls.length) { console.log('[Vidly] no m3u8 in page'); return []; }
     const headers = { 'User-Agent': UA, 'Referer': `${BASE}/`, 'Origin': BASE };
-    return urls.map((url, i) => ({
+    const list = urls.map((url, i) => ({
       name: 'Vidly',
       title: urls.length > 1 ? `Vidly - Server ${i + 1}` : 'Vidly - Auto',
       url,
@@ -26,6 +27,7 @@ async function getVidlyStreams(tmdbId, mediaType = 'movie', season = null, episo
       headers,
       provider: 'Vidly'
     }));
+    return await enrichHls(list);
   } catch (e) {
     console.log(`[Vidly] failed: ${e.message}`);
     return [];

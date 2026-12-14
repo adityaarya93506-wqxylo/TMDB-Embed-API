@@ -1,6 +1,7 @@
 // Moonflix player ka stream API -> direct HLS/MP4 (multi-audio, multi-quality).
 // moonflix.website ka player sirf TMDB id se ek JSON API (/api/stream) bulata hai; wahi yahan direct use hota hai.
 const axios = require('axios');
+const { enrichHls } = require('../utils/hlsInfo');
 
 const MAIN_API = 'https://moon2377-001-site1.itempurl.com/api/stream';
 const BACKUP_API = 'https://vidzy-0aej.onrender.com/api/stream';
@@ -62,7 +63,7 @@ async function getMoonflixStreams(tmdbId, mediaType = 'movie', season = null, ep
       console.log(`[Moonflix] backup API failed: ${e.message}`);
     }
   }
-  return out;
+  return enrichHls(out);
 }
 
 module.exports = { getMoonflixStreams };
