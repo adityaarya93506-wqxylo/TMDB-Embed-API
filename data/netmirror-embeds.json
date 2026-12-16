@@ -1,0 +1,54 @@
+{
+  "checkedFrom": "https://netmirror.live/play/3455484483804217816?dp=panchayat-cMHMQ6E9g74&t=Panchayat&se=1&ep=1",
+  "servers": {
+    "player.vidgold.net": {
+      "n": 2,
+      "m": "https://player.vidgold.net/embed/movie/{tmdb}",
+      "t": "https://player.vidgold.net/embed/tv/{tmdb}/{se}/{ep}",
+      "tag": "No pop-ups",
+      "sb": 0
+    },
+    "player.moonflix.website": {
+      "n": 3,
+      "m": "https://player.moonflix.website/movie/{tmdb}",
+      "t": "https://player.moonflix.website/tv/{tmdb}/{se}/{ep}",
+      "tag": "Hindi · Multi-audio",
+      "sb": 1
+    },
+    "vidbolt.xyz": {
+      "n": 4,
+      "m": "https://vidbolt.xyz/movie/{tmdb}?theme=E50914&autoPlay=true",
+      "t": "https://vidbolt.xyz/tv/{tmdb}/{se}/{ep}?theme=E50914&autoPlay=true",
+      "tag": "No pop-ups",
+      "sb": 0
+    },
+    "embed.vidrift.net": {
+      "n": 5,
+      "m": "https://embed.vidrift.net/embed/movie/{tmdb}?brandColor=e50914",
+      "t": "https://embed.vidrift.net/embed/tv/{tmdb}/{se}/{ep}?brandColor=e50914",
+      "tag": "No pop-ups",
+      "sb": 0
+    },
+    "vidly.pro": {
+      "n": 6,
+      "m": "https://vidly.pro/movie/{tmdb}?color=e50914",
+      "t": "https://vidly.pro/tv/{tmdb}/{se}/{ep}?color=e50914",
+      "tag": "Backup",
+      "sb": 0
+    },
+    "vumeto.xyz": {
+      "n": 7,
+      "m": "https://vumeto.xyz/embed/movie/{tmdb}",
+      "t": "https://vumeto.xyz/embed/tv/{tmdb}/{se}/{ep}",
+      "tag": "No pop-ups",
+      "sb": 0
+    },
+    "playapi1.pages.dev": {
+      "n": 8,
+      "m": "https://playapi1.pages.dev/embed/movie/{tmdb}",
+      "t": "https://playapi1.pages.dev/embed/tv/{tmdb}/{se}/{ep}",
+      "tag": "Backup",
+      "sb": 0
+    }
+  }
+}

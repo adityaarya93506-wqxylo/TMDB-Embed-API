@@ -1,0 +1,39 @@
+name: Watch NetMirror embed servers
+
+on:
+  schedule:
+    - cron: '0 6 */3 * *'   # har 3 din, 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check netmirror.live embed list
+        id: watch
+        run: node scripts/watch-netmirror-embeds.js
+
+      - name: Open issue if servers changed
+        if: steps.watch.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh issue create --title "NetMirror embed servers changed ($(date -u +%F))" --body-file netmirror-diff.md
+
+      - name: Save new snapshot
+        run: |
+          if [ -n "$(git status --porcelain data/netmirror-embeds.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add data/netmirror-embeds.json
+            git commit -m "chore: update netmirror embed snapshot"
+            git push
+          fi
