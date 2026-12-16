@@ -9,6 +9,32 @@ const MAIN_REFERER = 'https://embed.filmu.in/';
 const BACKUP_REFERER = 'https://player.vidzee.wtf/';
 const UA = 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
 
+
+// Alag CDN hosts alag Referer maangte hain (kuch sirf bina Referer ke chalte hain, kuch sirf filmu Referer ke saath).
+// Isliye har host ke liye dono tarike try karke jo 200/206 de wahi headers rakhte hain (10 min cache).
+const hostHeaderCache = new Map();
+async function pickWorkingHeaders(stream) {
+  let host;
+  try { host = new URL(stream.url).host; } catch { return; }
+  const hit = hostHeaderCache.get(host);
+  if (hit && Date.now() - hit.ts < 10 * 60 * 1000) { stream.headers = hit.headers; return; }
+  const withRef = stream.headers;
+  const noRef = { 'User-Agent': UA };
+  for (const h of [withRef, noRef]) {
+    try {
+      const r = await axios.get(stream.url, {
+        headers: { ...h, Range: 'bytes=0-0' }, timeout: 6000, responseType: 'arraybuffer',
+        maxContentLength: 5e6, validateStatus: () => true
+      });
+      if (r.status === 200 || r.status === 206) {
+        hostHeaderCache.set(host, { headers: h, ts: Date.now() });
+        stream.headers = h;
+        return;
+      }
+    } catch { /* agla tarika */ }
+  }
+}
+
 function kindOf(url) {
   if (/\.m3u8(\?|$)/i.test(url)) return 'hls';
   if (/\.(mp4|mkv)(\?|$)/i.test(url)) return 'mp4';
@@ -63,6 +89,7 @@ async function getMoonflixStreams(tmdbId, mediaType = 'movie', season = null, ep
       console.log(`[Moonflix] backup API failed: ${e.message}`);
     }
   }
+  await Promise.all(out.map(pickWorkingHeaders));
   return enrichHls(out);
 }
 
