@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * netmirror.live ke embed server list par nazar rakhta hai.
+ * netmirror.movie (pehle netmirror.live, ab redirect hota hai) ke embed server list par nazar rakhta hai.
  * Naya server judne / koi server hatne / URL badalne par diff likhta hai (netmirror-diff.md)
  * aur GitHub Actions ke liye `changed=true` output deta hai (workflow issue khol deta hai).
  *
@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 
 const PAGE = process.env.NETMIRROR_PLAY_URL ||
-  'https://netmirror.live/play/3455484483804217816?dp=panchayat-cMHMQ6E9g74&t=Panchayat&se=1&ep=1';
+  'https://netmirror.movie/play/2848239607093808728?dp=rrr-0GHAuwZXoo3&t=RRR';
 const SNAP = path.join(__dirname, '..', 'data', 'netmirror-embeds.json');
 const DIFF_MD = path.join(process.cwd(), 'netmirror-diff.md');
 const UA = 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
