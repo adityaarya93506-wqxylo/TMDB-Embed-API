@@ -1,0 +1,3 @@
+});
+
+server.on('error', (err)=>{ console.error('[diagnostic] server error', err); });
