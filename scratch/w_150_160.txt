@@ -1,0 +1,10 @@
+  res.sendFile(path.join(process.cwd(),'public','index.html'));
+});
+
+// Diagnostics for unexpected exits
+process.on('beforeExit', (code) => {
+  console.log('[diagnostic] beforeExit code=', code);
+});
+process.on('exit', (code) => {
+  console.log('[diagnostic] exit code=', code);
+});
