@@ -1,0 +1,5 @@
+    // Let nodemon detect the file change and restart the app
+    allowControlledExit = true;
+    realProcessExit(0);
+  }, 300);
+});
