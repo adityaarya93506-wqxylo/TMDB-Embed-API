@@ -1,0 +1,7 @@
+});
+
+// Restart endpoint (requires auth via session cookie on /config.html UI)
+app.post('/api/restart', (req,res) => {
+  const sess = getSession(req);
+  if(!sess) return res.status(401).json({ success:false, error:'UNAUTHORIZED' });
+  res.json({ success:true, message:'RESTARTING' });
