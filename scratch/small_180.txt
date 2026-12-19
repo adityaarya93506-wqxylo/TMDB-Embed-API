@@ -1,0 +1,6 @@
+  streamRequests: 0,
+  providerCalls: {},
+  lastRequestAt: null,
+  lastError: null,
+  streamsReturned: 0,
+  tmdbToImdbLookups: 0
