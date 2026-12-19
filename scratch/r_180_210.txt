@@ -1,0 +1,30 @@
+  streamRequests: 0,
+  providerCalls: {},
+  lastRequestAt: null,
+  lastError: null,
+  streamsReturned: 0,
+  tmdbToImdbLookups: 0
+};
+
+app.use((req,res,next)=>{ metrics.requestsTotal++; metrics.lastRequestAt = Date.now(); next(); });
+// Serve static UI (login page at /)
+app.use(express.static(path.join(process.cwd(),'public')));
+
+// Config API
+app.get('/api/config', requireAuth, (req,res) => {
+  const fs = require('fs');
+  let override = {};
+  try { if (fs.existsSync(OVERRIDE_PATH)) override = JSON.parse(fs.readFileSync(OVERRIDE_PATH,'utf8')); } catch (e) {
+    // ignore JSON parse or fs errors reading override; return base config
+  }
+  res.json({ success:true, merged: config, override, overridePath: OVERRIDE_PATH });
+});
+app.post('/api/config', requireAuth, (req,res) => {
+  const patch = req.body || {};
+  if (patch.port) {
+    const p = Number(patch.port); if (!Number.isFinite(p) || p<=0 || p>65535) return res.status(400).json({ success:false, error:'INVALID_PORT'});
+    patch.port = p;
+  }
+  if (patch.defaultProviders && !Array.isArray(patch.defaultProviders)) return res.status(400).json({ success:false, error:'DEFAULT_PROVIDERS_NOT_ARRAY'});
+  const ok = saveConfigPatch(patch);
+  res.json({ success: ok, merged: config });
