@@ -1,0 +1,6 @@
+      fs.writeFileSync(restartMarker, String(Date.now()));
+      console.warn('[control] wrote restart.trigger to notify nodemon');
+    } catch (e) {
+      console.warn('[control] failed to write restart marker:', e.message);
+    }
+    console.warn('[control] restarting process by exit(0)');
