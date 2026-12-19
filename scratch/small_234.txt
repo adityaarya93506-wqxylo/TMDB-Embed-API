@@ -1,0 +1,6 @@
+// --- Basic informational endpoints ---
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, service: 'tmdb-embed-api', time: new Date().toISOString() });
+});
+
+// Metrics endpoint
