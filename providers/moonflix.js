@@ -35,6 +35,24 @@ async function pickWorkingHeaders(stream) {
   }
 }
 
+// rousav CDN Cloudflare Worker ke IP ko 403 deta hai, par Render ke IP ko nahi. Isliye in streams ko Render ke apne proxy
+// (/m3u8-proxy) se guzarte hain; Cloudflare worker phir Render ke URL ko proxy karta hai.
+function renderBase() {
+  return (process.env.RENDER_EXTERNAL_URL || process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '');
+}
+function viaRenderProxy(streams) {
+  const base = renderBase();
+  if (!base) return streams;
+  return streams.map((s) => {
+    let host = '';
+    try { host = new URL(s.url).hostname; } catch { return s; }
+    if (!/rousav\.tech$/i.test(host)) return s;
+    const hParam = s.headers && Object.keys(s.headers).length ? `&headers=${encodeURIComponent(JSON.stringify(s.headers))}` : '';
+    const { headers, ...rest } = s;
+    return { ...rest, url: `${base}/m3u8-proxy?url=${encodeURIComponent(s.url)}${hParam}`, type: 'hls' };
+  });
+}
+
 function kindOf(url) {
   if (/\.m3u8(\?|$)/i.test(url)) return 'hls';
   if (/\.(mp4|mkv)(\?|$)/i.test(url)) return 'mp4';
@@ -90,7 +108,8 @@ async function getMoonflixStreams(tmdbId, mediaType = 'movie', season = null, ep
     }
   }
   await Promise.all(out.map(pickWorkingHeaders));
-  return enrichHls(out);
+  await enrichHls(out);
+  return viaRenderProxy(out);
 }
 
 module.exports = { getMoonflixStreams };
