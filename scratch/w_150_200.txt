@@ -1,0 +1,50 @@
+  res.sendFile(path.join(process.cwd(),'public','index.html'));
+});
+
+// Diagnostics for unexpected exits
+process.on('beforeExit', (code) => {
+  console.log('[diagnostic] beforeExit code=', code);
+});
+process.on('exit', (code) => {
+  console.log('[diagnostic] exit code=', code);
+});
+process.on('uncaughtException', (err) => {
+  console.error('[diagnostic] uncaughtException', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[diagnostic] unhandledRejection', reason);
+});
+// Periodic heartbeat to confirm event loop activity (can be removed later)
+let hbCount = 0;
+setInterval(()=>{
+  hbCount++;
+  if (hbCount % 6 === 0) { // every 60s if interval is 10s
+    console.log('[diagnostic] heartbeat 60s elapsed, process alive');
+  }
+}, 10_000).unref();
+
+
+// --- Metrics (in-memory) ---
+const metrics = {
+  startTime: Date.now(),
+  requestsTotal: 0,
+  streamRequests: 0,
+  providerCalls: {},
+  lastRequestAt: null,
+  lastError: null,
+  streamsReturned: 0,
+  tmdbToImdbLookups: 0
+};
+
+app.use((req,res,next)=>{ metrics.requestsTotal++; metrics.lastRequestAt = Date.now(); next(); });
+// Serve static UI (login page at /)
+app.use(express.static(path.join(process.cwd(),'public')));
+
+// Config API
+app.get('/api/config', requireAuth, (req,res) => {
+  const fs = require('fs');
+  let override = {};
+  try { if (fs.existsSync(OVERRIDE_PATH)) override = JSON.parse(fs.readFileSync(OVERRIDE_PATH,'utf8')); } catch (e) {
+    // ignore JSON parse or fs errors reading override; return base config
+  }
+  res.json({ success:true, merged: config, override, overridePath: OVERRIDE_PATH });
