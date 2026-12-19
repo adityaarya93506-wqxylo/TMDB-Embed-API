@@ -158,6 +158,7 @@ function rewriteM3u8(content, targetUrl, baseProxyUrl, headers) {
 }
 
 function createProxyRoutes(app) {
+    app.__proxyRoutesMounted = true;
     // m3u8 playlist proxy
     app.get('/m3u8-proxy', cors(), async (req, res) => {
         const targetUrl = req.query.url; if (!targetUrl) return res.status(400).json({ error: 'URL parameter required' });
@@ -451,6 +452,23 @@ function processStreamsForProxy(streams, serverUrl) {
         }
         return { ...s, url: `${serverUrl}/m3u8-proxy?url=${encodeURIComponent(original)}${hParam}` };
     });
+}
+
+// Proxy routes hamesha chahiye (Moonflix ke rousav streams Cloudflare worker se 403 pate hain, Render se nahi).
+// apiServer.js ye routes sirf `enableProxy` on hone par mount karta hai, isliye jab server listen kare tab agar routes
+// mount nahi hue to yahin mount kar dete hain. `enableProxy` sirf yeh tay karta hai ki SAARE providers proxy se guzarein ya nahi.
+try {
+    const express = require('express');
+    const origListen = express.application.listen;
+    express.application.listen = function patchedListen(...args) {
+        if (!this.__proxyRoutesMounted) {
+            try { createProxyRoutes(this); console.log('[startup] proxy routes mounted on listen (enableProxy off)'); }
+            catch (e) { console.warn('[startup] could not mount proxy routes:', e.message); }
+        }
+        return origListen.apply(this, args);
+    };
+} catch (e) {
+    console.warn('[startup] proxy listen patch skipped:', e.message);
 }
 
 module.exports = { createProxyRoutes, processStreamsForProxy };
