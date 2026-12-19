@@ -1,0 +1,4 @@
+  // Give the response a moment to flush
+  setTimeout(()=>{
+    try {
+      const fs = require('fs');
