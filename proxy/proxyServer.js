@@ -144,7 +144,10 @@ function rewriteM3u8(content, targetUrl, baseProxyUrl, headers) {
                 } else if (/\.ts(\?|$)/i.test(abs)) {
                     segmentUrls.push(abs);
                     out.push(`${baseProxyUrl}/ts-proxy?url=${encodeURIComponent(abs)}&headers=${encodeURIComponent(JSON.stringify(headers))}`);
-                } else out.push(line);
+                } else {
+                    // .png/.jpg/.vtt/.m4s/.aac jaise naam wale segments bhi proxy se guzarne chahiye (rousav CDN segments ko .png naam deta hai)
+                    out.push(`${baseProxyUrl}/ts-proxy?url=${encodeURIComponent(abs)}&headers=${encodeURIComponent(JSON.stringify(headers))}`);
+                }
             } catch { out.push(line); }
         } else out.push(line);
     }
