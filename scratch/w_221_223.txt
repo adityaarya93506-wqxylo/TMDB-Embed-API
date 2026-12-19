@@ -1,0 +1,2 @@
+      const restartMarker = require('path').join(process.cwd(), 'restart.trigger');
+      fs.writeFileSync(restartMarker, String(Date.now()));
