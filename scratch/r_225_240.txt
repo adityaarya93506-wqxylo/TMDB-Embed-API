@@ -1,0 +1,15 @@
+      console.warn('[control] failed to write restart marker:', e.message);
+    }
+    console.warn('[control] restarting process by exit(0)');
+    // Let nodemon detect the file change and restart the app
+    allowControlledExit = true;
+    realProcessExit(0);
+  }, 300);
+});
+
+// --- Basic informational endpoints ---
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, service: 'tmdb-embed-api', time: new Date().toISOString() });
+});
+
+// Metrics endpoint
