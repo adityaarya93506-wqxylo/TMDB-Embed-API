@@ -1,0 +1,60 @@
+  const sess = getSession(req);
+  if (!sess) return res.json({ authenticated:false });
+  res.json({ authenticated:true, username: sess.u });
+});
+
+app.post('/auth/change-password', requireAuth, (req,res) => {
+  const { oldPassword, newPassword } = req.body || {};
+  if (!oldPassword || !newPassword) return res.status(400).json({ success:false, error:'MISSING_FIELDS' });
+  const sess = req.session;
+  if (!authenticate(sess.u, oldPassword)) return res.status(401).json({ success:false, error:'INVALID_OLD_PASSWORD' });
+  if (newPassword.length < 8) return res.status(400).json({ success:false, error:'PASSWORD_TOO_SHORT' });
+  if (!updatePassword(sess.u, newPassword)) return res.status(500).json({ success:false, error:'UPDATE_FAILED' });
+  res.json({ success:true, message:'PASSWORD_UPDATED' });
+});
+
+// Protect config panel (HTML) explicitly before static middleware
+app.get('/config.html', (req,res,next) => {
+  const sess = getSession(req);
+  if (!sess) return res.redirect(302, '/');
+  res.setHeader('Cache-Control','no-store, must-revalidate');
+  res.setHeader('Pragma','no-cache');
+  res.setHeader('Expires','0');
+  res.sendFile(path.join(process.cwd(),'public','config.html'));
+});
+
+// Explicit root handler for login page to ensure no-store
+app.get('/', (req,res) => {
+  res.setHeader('Cache-Control','no-store, must-revalidate');
+  res.setHeader('Pragma','no-cache');
+  res.setHeader('Expires','0');
+  res.sendFile(path.join(process.cwd(),'public','index.html'));
+});
+
+// Diagnostics for unexpected exits
+process.on('beforeExit', (code) => {
+  console.log('[diagnostic] beforeExit code=', code);
+});
+process.on('exit', (code) => {
+  console.log('[diagnostic] exit code=', code);
+});
+process.on('uncaughtException', (err) => {
+  console.error('[diagnostic] uncaughtException', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[diagnostic] unhandledRejection', reason);
+});
+// Periodic heartbeat to confirm event loop activity (can be removed later)
+let hbCount = 0;
+setInterval(()=>{
+  hbCount++;
+  if (hbCount % 6 === 0) { // every 60s if interval is 10s
+    console.log('[diagnostic] heartbeat 60s elapsed, process alive');
+  }
+}, 10_000).unref();
+
+
+// --- Metrics (in-memory) ---
+const metrics = {
+  startTime: Date.now(),
+  requestsTotal: 0,
