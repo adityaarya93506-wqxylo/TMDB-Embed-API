@@ -1,0 +1,6 @@
+// Config API
+app.get('/api/config', requireAuth, (req,res) => {
+  const fs = require('fs');
+  let override = {};
+  try { if (fs.existsSync(OVERRIDE_PATH)) override = JSON.parse(fs.readFileSync(OVERRIDE_PATH,'utf8')); } catch (e) {
+    // ignore JSON parse or fs errors reading override; return base config
