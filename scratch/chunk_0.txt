@@ -1,0 +1,60 @@
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const os = require('os');
+const { config, saveConfigPatch, OVERRIDE_PATH } = require('./utils/config');
+const { authenticate, issueSession, requireAuth, getSession, updatePassword } = require('./utils/auth');
+const path = require('path');
+const { listProviders, getProvider, getCookieStats } = require('./providers/registry');
+const { createProxyRoutes, processStreamsForProxy } = require('./proxy/proxyServer');
+const { resolveImdbId } = require('./utils/tmdb');
+const { applyFilters } = require('./utils/streamFilters');
+const { aggregate, withTimeout } = require('./utils/aggregate');
+
+const app = express();
+app.set('trust proxy', 1);
+
+// Conditionally mount proxy routes early so downstream handlers can use them
+// Proxy routes hamesha mount rahenge (Moonflix jaise providers apne streams inse guzarte hain, kyunki Cloudflare worker ke IP block ho jate hain).
+// `enableProxy` flag sirf ye tay karta hai ki SAARE providers ke streams proxy se guzarein ya nahi.
+console.log(`[startup] mounting proxy routes (enableProxy=${!!config.enableProxy})`);
+createProxyRoutes(app);
+
+// --- Simple In-Memory Rate Limiting for /auth/login ---
+const loginAttempts = new Map(); // key: ip, value: { count, first, last, lockedUntil }
+const MAX_ATTEMPTS_WINDOW = 5; // attempts allowed
+const WINDOW_MS = 10 * 60 * 1000; // 10 minutes window
+const BASE_LOCK_MS = 5 * 60 * 1000; // 5 minutes base lock
+
+function getClientIp(req){
+  return (req.headers['x-forwarded-for'] || req.connection.remoteAddress || '').split(',')[0].trim();
+}
+
+function recordLoginFailure(ip){
+  const now = Date.now();
+  let entry = loginAttempts.get(ip);
+  if (!entry) {
+    entry = { count:1, first: now, last: now, lockedUntil:0 };
+    loginAttempts.set(ip, entry);
+    return entry;
+  }
+  // Reset window if outside timeframe and not locked
+  if (now - entry.first > WINDOW_MS && now > entry.lockedUntil) {
+    entry.count = 1;
+    entry.first = now;
+  } else {
+    entry.count++;
+  }
+  entry.last = now;
+  if (entry.count > MAX_ATTEMPTS_WINDOW) {
+    // Exponential backoff lock: base * 2^(count - limit)
+    const over = entry.count - MAX_ATTEMPTS_WINDOW;
+    const lockMs = BASE_LOCK_MS * Math.min(8, Math.pow(2, over-1));
+    entry.lockedUntil = now + lockMs;
+  }
+  return entry;
+}
+
+function canAttempt(ip){
+  const entry = loginAttempts.get(ip);
+  if (!entry) return { allowed:true };
