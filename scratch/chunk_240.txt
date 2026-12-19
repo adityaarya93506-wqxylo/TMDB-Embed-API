@@ -1,0 +1,60 @@
+app.get('/api/metrics', (req,res) => {
+  res.json({
+    uptimeSeconds: Math.round((Date.now()-metrics.startTime)/1000),
+    requestsTotal: metrics.requestsTotal,
+    streamRequests: metrics.streamRequests,
+    providerCalls: metrics.providerCalls,
+    streamsReturned: metrics.streamsReturned,
+    tmdbToImdbLookups: metrics.tmdbToImdbLookups,
+    lastRequestAt: metrics.lastRequestAt,
+    memoryMB: Math.round(process.memoryUsage().rss/1024/1024),
+    loadAvg: os.loadavg ? os.loadavg() : [],
+    nodeVersion: process.version,
+    configDefaults: {
+      region: config.defaultRegion,
+      providers: config.defaultProviders,
+      minQualities: config.minQualities ? Object.keys(config.minQualities).length : 0,
+      excludeCodecs: config.excludeCodecs ? Object.keys(config.excludeCodecs).filter(k=>config.excludeCodecs[k]).length : 0,
+      febboxCookies: config.febboxCookies.length
+    }
+  });
+});
+
+// Consolidated status (metrics + providers + endpoints)
+app.get('/api/status', (req,res) => {
+  const endpoints = [
+    'GET /api/health',
+    'GET /api/metrics',
+    'GET /api/status',
+    'GET /api/providers',
+    'GET /api/providers/:name',
+    'GET /api/streams/:type/:tmdbId',
+    'GET /api/streams/:provider/:type/:tmdbId',
+    'POST /api/config',
+    'GET /api/config'
+  ];
+  // Determine cookie requirement heuristically (currently Showbox / PStream)
+  const cookieRequiredProviders = new Set(['showbox']);
+  const providers = listProviders().map(p => {
+    const cookieRequired = cookieRequiredProviders.has(p.name);
+    const cookieOk = !cookieRequired || (config.febboxCookies && config.febboxCookies.length > 0);
+    return { name: p.name, enabled: p.enabled, cookieRequired, cookieOk };
+  });
+  res.json({ success:true, providerCheckTmdbId: config.providerCheckTmdbId, metrics: {
+    uptimeSeconds: Math.round((Date.now()-metrics.startTime)/1000),
+    requestsTotal: metrics.requestsTotal,
+    streamRequests: metrics.streamRequests,
+    providerCalls: metrics.providerCalls,
+    streamsReturned: metrics.streamsReturned,
+    tmdbToImdbLookups: metrics.tmdbToImdbLookups,
+    lastRequestAt: metrics.lastRequestAt,
+    memoryMB: Math.round(process.memoryUsage().rss/1024/1024)
+  }, endpoints, providers });
+});
+
+// Providers list
+app.get('/api/providers', (req,res) => {
+  res.json({ success: true, providers: listProviders() });
+});
+
+// Debug environment/config endpoint (do not expose publicly in production)
