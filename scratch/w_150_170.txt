@@ -1,0 +1,20 @@
+  res.sendFile(path.join(process.cwd(),'public','index.html'));
+});
+
+// Diagnostics for unexpected exits
+process.on('beforeExit', (code) => {
+  console.log('[diagnostic] beforeExit code=', code);
+});
+process.on('exit', (code) => {
+  console.log('[diagnostic] exit code=', code);
+});
+process.on('uncaughtException', (err) => {
+  console.error('[diagnostic] uncaughtException', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[diagnostic] unhandledRejection', reason);
+});
+// Periodic heartbeat to confirm event loop activity (can be removed later)
+let hbCount = 0;
+setInterval(()=>{
+  hbCount++;
