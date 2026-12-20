@@ -117,8 +117,10 @@ function extractOriginalUrl(proxyUrl) {
 function rewriteM3u8(content, targetUrl, baseProxyUrl, headers) {
     const lines = content.split('\n');
     const out = []; const segmentUrls = [];
+    let nextIsVariant = false; // #EXT-X-STREAM-INF ke baad wali line nested playlist hoti hai (chahe naam .m3u8 na ho)
     for (const line of lines) {
         if (line.startsWith('#')) {
+            if (line.startsWith('#EXT-X-STREAM-INF:')) nextIsVariant = true;
             if (line.startsWith('#EXT-X-KEY:')) {
                 const regex = /https?:\/\/[^""\s]+/g; const keyUrl = regex.exec(line)?.[0];
                 if (keyUrl) {
@@ -139,14 +141,16 @@ function rewriteM3u8(content, targetUrl, baseProxyUrl, headers) {
         } else if (line.trim()) {
             try {
                 const abs = new URL(line, targetUrl).href;
-                if (/\.m3u8(\?|$)/i.test(abs)) {
+                if (nextIsVariant || /\.m3u8(\?|$)/i.test(abs)) {
+                    nextIsVariant = false;
                     out.push(`${baseProxyUrl}/m3u8-proxy?url=${encodeURIComponent(abs)}&headers=${encodeURIComponent(JSON.stringify(headers))}`);
                 } else if (/\.ts(\?|$)/i.test(abs)) {
                     segmentUrls.push(abs);
                     out.push(`${baseProxyUrl}/ts-proxy?url=${encodeURIComponent(abs)}&headers=${encodeURIComponent(JSON.stringify(headers))}`);
                 } else {
-                    // .png/.jpg/.vtt/.m4s/.aac jaise naam wale segments bhi proxy se guzarne chahiye (rousav CDN segments ko .png naam deta hai)
-                    out.push(`${baseProxyUrl}/ts-proxy?url=${encodeURIComponent(abs)}&headers=${encodeURIComponent(JSON.stringify(headers))}`);
+                    // .png/.jpg/.vtt/.m4s/.aac jaise naam wale segments bhi proxy se guzarne chahiye (CDN segments ko .png naam dete hain,
+                    // kuch ke shuru me asli PNG header bhi hota hai) -> /seg-proxy
+                    out.push(`${baseProxyUrl}/seg-proxy?url=${encodeURIComponent(abs)}&headers=${encodeURIComponent(JSON.stringify(headers))}`);
                 }
             } catch { out.push(line); }
         } else out.push(line);
@@ -177,6 +181,36 @@ function createProxyRoutes(app) {
             res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
             res.setHeader('Access-Control-Allow-Origin', '*');
             res.send(rewritten);
+        } catch (e) { res.status(500).json({ error: e.message }); }
+    });
+
+    // PNG-wrapped / disguised segments: chhote segments ek baar me laate hain, shuru ka nakli PNG header hata ke asli MPEG-TS bhejte hain
+    app.get('/seg-proxy', cors(), async (req, res) => {
+        const targetUrl = req.query.url; if (!targetUrl) return res.status(400).json({ error: 'URL parameter required' });
+        let headers = {};
+        try { headers = JSON.parse(req.query.headers || '{}'); } catch { /* ignore */ }
+        try {
+            const response = await fetch(targetUrl, { headers: { 'User-Agent': DEFAULT_UA, ...headers } });
+            if (!response.ok) return res.status(response.status).json({ error: `Segment fetch failed: ${response.status}` });
+            let buf = Buffer.from(await response.arrayBuffer());
+            let ct = response.headers.get('content-type') || 'application/octet-stream';
+            const isPng = buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+            if (isPng) {
+                // TS sync byte (0x47) har 188 bytes par repeat hota hai; pehla aisa offset dhundo
+                let off = -1;
+                for (let o = 0; o < Math.min(buf.length, 4096) && off < 0; o++) {
+                    let ok = true;
+                    for (let k = 0; k < 6; k++) { const q = o + 188 * k; if (q >= buf.length || buf[q] !== 0x47) { ok = false; break; } }
+                    if (ok) off = o;
+                }
+                if (off > 0) { buf = buf.subarray(off); ct = 'video/mp2t'; }
+            } else if (/^image\//i.test(ct) && buf[0] === 0x47) {
+                ct = 'video/mp2t';
+            }
+            res.setHeader('Content-Type', ct);
+            res.setHeader('Cache-Control', 'public, max-age=300');
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            res.send(buf);
         } catch (e) { res.status(500).json({ error: e.message }); }
     });
 
