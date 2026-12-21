@@ -22,6 +22,7 @@ const providerFunctionMap = {
   'zxcstreams.js': 'getZxcstreamsStreams',
   'vidrift.js': 'getVidriftStreams',
   'moonflix.js': 'getMoonflixStreams',
+  'animesalt.js': 'getAnimesaltStreams',
   'nitno.js': 'getNitnoStreams',
   'vidly.js': 'getVidlyStreams',
   'vega.js': 'getVegaStreams',
