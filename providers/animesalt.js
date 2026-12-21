@@ -11,11 +11,27 @@ const { viaRenderProxy } = require('../utils/renderProxy');
 const BASE = 'https://animesalt.cx';
 const UA = 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
 
+// animesalt.cx kuch datacenter IPs (Render) ko 403 deta hai. Pages (GET) ke liye pehle seedha try karte hain, 403/error par
+// aapke Cloudflare worker ke /api/proxy se (worker ka IP block nahi hota). Worker URL env `CF_WORKER_URL` se badal sakte ho.
+const WORKER = (process.env.CF_WORKER_URL || 'https://twilight-smoke-5ba9.adityaarya93506.workers.dev').replace(/\/$/, '');
+
+async function fetchHtml(url) {
+  try {
+    const r = await axios.get(url, http());
+    return String(r.data || '');
+  } catch (e) {
+    const blocked = !e.response || e.response.status === 403 || e.response.status >= 500;
+    if (!blocked) throw e;
+    const r = await axios.get(`${WORKER}/api/proxy?url=${encodeURIComponent(url)}`, http({ headers: { 'User-Agent': 'Mozilla/5.0' } }));
+    return String(r.data || '');
+  }
+}
+
 const http = (extra = {}) => ({ headers: { 'User-Agent': UA, 'Referer': `${BASE}/`, ...(extra.headers || {}) }, timeout: 15000, ...extra, responseType: 'text', transformResponse: [d => d] });
 
 async function searchSite(q) {
-  const r = await axios.get(`${BASE}/?s=${encodeURIComponent(q)}`, http());
-  const $ = cheerio.load(String(r.data || ''));
+  const html = await fetchHtml(`${BASE}/?s=${encodeURIComponent(q)}`);
+  const $ = cheerio.load(html);
   const seen = new Set();
   const out = [];
   $('a[href*="/series/"], a[href*="/movies/"]').each((_, a) => {
@@ -31,8 +47,7 @@ async function searchSite(q) {
 }
 
 async function playXVideo(pageUrl) {
-  const page = await axios.get(pageUrl, http());
-  const html = String(page.data || '');
+  const html = await fetchHtml(pageUrl);
   const m = html.match(/https:\/\/([a-z0-9.\-]+)\/video\/([a-f0-9]{32})/i);
   if (!m) return null;
   const [, host, id] = m;
