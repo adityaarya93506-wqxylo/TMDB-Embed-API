@@ -16,6 +16,7 @@ const axios = require('axios');
 const cheerio = require('cheerio');
 const { getDetails } = require('../utils/tmdb');
 const { findBestMatchWithRetry, buildRetryTitleVariants } = require('../utils/titleMatch');
+const { viaRenderProxy } = require('../utils/renderProxy');
 
 const DIST_BASE = (process.env.VEGA_DIST_BASE ||
   'https://raw.githubusercontent.com/adityaarya93506-wqxylo/vega-providers/main/dist').replace(/\/$/, '');
@@ -201,7 +202,8 @@ async function runProvider(name, details, mediaType, season, episode) {
       console.warn(`[vega] ${name} getStream failed: ${e.message}`);
     }
   }
-  return out;
+  // Kai Vega CDNs (goldenkite, warmsquare, ...) Cloudflare worker ko 403 dete hain par Render ko nahi: HLS streams Render ke proxy se guzarein
+  return viaRenderProxy(out);
 }
 
 async function getVegaProviderStreams(providerName, tmdbId, mediaType = 'movie', season = null, episode = null) {
