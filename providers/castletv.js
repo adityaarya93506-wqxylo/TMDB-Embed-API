@@ -317,11 +317,17 @@ async function getCastletvStreams(tmdbId, mediaType = 'movie', seasonNum = null,
             return [];
         }
 
-        const titleLc = title.toLowerCase();
+        // Sirf exact title match; galat stream se behtar hai koi stream na de
+        const norm = (s) => String(s || '').toLowerCase()
+            .replace(/\(.*?\)|\[.*?\]/g, ' ')
+            .replace(/\b(season\s*\d+|s\d{1,2})\s*$/, ' ')
+            .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+            .trim();
+        const want = norm(title);
         const match = rows.find((r) => {
-            const name = (r.title || r.name || '').toLowerCase();
-            return name.includes(titleLc) || titleLc.includes(name);
-        }) || rows[0];
+            const name = norm(r.title || r.name);
+            return name && (name === want || name === `${want} ${year}`);
+        });
 
         if (!match) return [];
         const castleId = (match.id || match.redirectId || match.redirectIdStr || '').toString();
